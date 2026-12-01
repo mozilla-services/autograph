@@ -939,7 +939,7 @@ func TestHandleMultiSigning(t *testing.T) {
 			w := httptest.NewRecorder()
 			ag.handleSignature(w, req)
 
-			t.Log(fmt.Sprintf("%T, %s", buf.String(), buf.String()))
+			t.Logf("%T, %s", buf.String(), buf.String())
 			if !strings.Contains(buf.String(), tc.expectedMessage) {
 				t.Fatalf("test case %s: got body %q expected %q", tc.name, buf.String(), tc.expectedMessage)
 			}

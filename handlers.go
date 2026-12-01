@@ -599,7 +599,7 @@ func (a *autographer) handleGetAuthKeyIDs(w http.ResponseWriter, r *http.Request
 func (a *autographer) secondarySignData(userid string, sigreq formats.SignatureRequest, input []byte, sigRespRef string) {
 	secondarySignerID := os.Getenv("SECONDARY_SIGNER_ID")
 	if secondarySignerID == "" {
-		log.Error("handlers/secondarySignData: no signer ID set in environment variable SECONDARY_SIGNER_ID.")
+		log.Errorf("handlers/secondarySignData: no signer ID set in environment variable SECONDARY_SIGNER_ID for user %s", userid)
 		return
 	}
 	// returns an error if the signer is not found or if
