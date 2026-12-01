@@ -190,7 +190,7 @@ func (a *autographer) handleSignature(w http.ResponseWriter, r *http.Request) {
 	testKeyAgility, err := strconv.Atoi(os.Getenv("KEY_AGILITY_PROBABILITY"))
 	if err != nil {
 		log.Errorf("handlers/handleSignature: Error parsing environment variable KEY_AGILITY_PROBABILITY: %s", err)
-		testKeyAgility = 0
+		testKeyAgility = -1
 	}
 
 	// Each signature requested in the http request body is processed individually.
@@ -305,7 +305,8 @@ func (a *autographer) handleSignature(w http.ResponseWriter, r *http.Request) {
 			}
 
 			// Random testing added latency due to multi-signing for key agility
-			if strings.Contains(keyAgilitySignerIds, requestedSignerConfig.ID) && testKeyAgility > 0 && rand.Intn(testKeyAgility) > 0 {
+			// testKeyAgility is 0, we will sign 100% of the time. Otherwise probability of multi-signing is 1/(testKeyAgility+1)
+			if strings.Contains(keyAgilitySignerIds, requestedSignerConfig.ID) && testKeyAgility > -1 && rand.Intn(testKeyAgility+1) == 0 {
 				a.secondarySignData(userid, sigreq, input, sigresps[i].Ref)
 				multiSigning = true
 			}
