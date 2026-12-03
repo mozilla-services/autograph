@@ -20,6 +20,7 @@ import (
 	"os/signal"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -95,6 +96,10 @@ type autographer struct {
 
 	signersLoaded bool
 	authsLoaded   bool
+
+	keyAgilitySignerIds string
+	secondarySignerId   string
+	testKeyAgility      int
 
 	// Used to signal the monitor on exit of the autographer instance.
 	exit chan interface{}
@@ -261,6 +266,15 @@ func run(serviceConf serviceConfig, listen string) {
 		if err != nil {
 			log.Fatalf("main/run: Failed to init HSM. %s", err)
 		}
+	}
+
+	// Variables for testing key agility on content signature PKI type Remote Settings signer
+	ag.keyAgilitySignerIds = os.Getenv("KEY_AGILITY_SIGNER_IDS")
+	ag.secondarySignerId = os.Getenv("SECONDARY_SIGNER_ID")
+	ag.testKeyAgility, err = strconv.Atoi(os.Getenv("KEY_AGILITY_PROBABILITY"))
+	if err != nil {
+		log.Errorf("main/run: Error parsing environment variable KEY_AGILITY_PROBABILITY: %s", err)
+		ag.testKeyAgility = -1
 	}
 
 	err = ag.addSigners(signerConf.Signers)
