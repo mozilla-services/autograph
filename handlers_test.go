@@ -833,25 +833,17 @@ func TestHandleMultiSigning(t *testing.T) {
 		name                 string
 		user                 string
 		eligibleSigner       string
-		probability          string
+		probability          int
 		secondary            string
 		wantAttempt          bool
 		expectedMessage      string
 		expectedMultiSigning string
 	}{
 		{
-			name:                 "invalid probability",
-			user:                 "alice",
-			eligibleSigner:       primarySigner,
-			probability:          "invalid",
-			expectedMessage:      "Error parsing environment variable KEY_AGILITY_PROBABILITY: strconv.Atoi: parsing",
-			expectedMultiSigning: "\"multi_signing\":false",
-		},
-		{
 			name:                 "disabled key agility",
 			user:                 "alice",
 			eligibleSigner:       primarySigner,
-			probability:          "-1",
+			probability:          -1,
 			expectedMessage:      "signing request succeeded",
 			expectedMultiSigning: "\"multi_signing\":false",
 		},
@@ -859,7 +851,7 @@ func TestHandleMultiSigning(t *testing.T) {
 			name:                 "primary signer not eligible for key agility",
 			user:                 "alice",
 			eligibleSigner:       secondarySigner,
-			probability:          "0",
+			probability:          0,
 			expectedMessage:      "signing request succeeded",
 			expectedMultiSigning: "\"multi_signing\":false",
 		},
@@ -867,7 +859,7 @@ func TestHandleMultiSigning(t *testing.T) {
 			name:                 "secondary signer succeeds",
 			user:                 "alice",
 			eligibleSigner:       ("other-signer," + primarySigner),
-			probability:          "0",
+			probability:          0,
 			secondary:            secondarySigner,
 			expectedMessage:      "signing request succeeded",
 			expectedMultiSigning: "\"multi_signing\":true",
@@ -876,7 +868,7 @@ func TestHandleMultiSigning(t *testing.T) {
 			name:                 "secondary signer unset",
 			user:                 "alice",
 			eligibleSigner:       primarySigner,
-			probability:          "0",
+			probability:          0,
 			expectedMessage:      "no signer ID set in environment variable SECONDARY_SIGNER_ID",
 			expectedMultiSigning: "\"multi_signing\":true",
 		},
@@ -884,7 +876,7 @@ func TestHandleMultiSigning(t *testing.T) {
 			name:                 "secondary signer unauthorized",
 			user:                 primaryOnlyUser,
 			eligibleSigner:       primarySigner,
-			probability:          "0",
+			probability:          0,
 			secondary:            secondarySigner,
 			expectedMessage:      ("error getting signer for user " + primaryOnlyUser),
 			expectedMultiSigning: "\"multi_signing\":true",
@@ -893,16 +885,16 @@ func TestHandleMultiSigning(t *testing.T) {
 			name:                 "secondary signer cannot sign data",
 			user:                 "alice",
 			eligibleSigner:       primarySigner,
-			probability:          "0",
+			probability:          0,
 			secondary:            "apk_cert_with_ecdsa_sha256",
 			expectedMessage:      "does not implement data signing",
 			expectedMultiSigning: "\"multi_signing\":true",
 		},
 		{
-			name:                 "secondary signer returns an error",
+			name:                 "secondary signer logs error",
 			user:                 "alice",
 			eligibleSigner:       primarySigner,
-			probability:          "0",
+			probability:          0,
 			secondary:            "webextensions-rsa",
 			expectedMessage:      "failed with error",
 			expectedMultiSigning: "\"multi_signing\":true",
@@ -912,9 +904,14 @@ func TestHandleMultiSigning(t *testing.T) {
 	ag, _, _ := newTestAutographer(t)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("KEY_AGILITY_SIGNER_IDS", tc.eligibleSigner)
-			t.Setenv("KEY_AGILITY_PROBABILITY", tc.probability)
-			t.Setenv("SECONDARY_SIGNER_ID", tc.secondary)
+			oldOut := log.StandardLogger().Out // Save current log target
+			buf := bytes.Buffer{}
+			log.SetOutput(&buf)
+			log.Error(true)
+
+			ag.keyAgilitySignerIds = tc.eligibleSigner
+			ag.testKeyAgility = tc.probability
+			ag.secondarySignerId = tc.secondary
 
 			// The XPI signer in the final case requires an add-on ID in Options.
 			body, err := json.Marshal([]formats.SignatureRequest{{
@@ -932,14 +929,11 @@ func TestHandleMultiSigning(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "http://foo.bar/sign/data", bytes.NewReader(body))
 			req.Header.Set("Content-Type", contentType)
 			req.Header.Set("Authorization", getAuthHeader(req, auth.ID, auth.Key, sha256.New, id(), contentType, body))
-			oldOut := log.StandardLogger().Out // Save current log target
-			buf := bytes.Buffer{}
-			log.SetOutput(&buf)
-			log.Error(true)
+
 			w := httptest.NewRecorder()
 			ag.handleSignature(w, req)
 
-			t.Logf("%T, %s", buf.String(), buf.String())
+			// t.Logf("%T, %s", buf.String(), buf.String())
 			if !strings.Contains(buf.String(), tc.expectedMessage) {
 				t.Fatalf("test case %s: got body %q expected %q", tc.name, buf.String(), tc.expectedMessage)
 			}
