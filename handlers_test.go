@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"hash"
 	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,6 +34,7 @@ import (
 
 	"go.mozilla.org/hawk"
 
+	log "github.com/sirupsen/logrus"
 	margo "go.mozilla.org/mar"
 )
 
@@ -817,6 +817,131 @@ func TestHandleGetAuthKeyIDs(t *testing.T) {
 	}
 	for _, testcase := range testcases {
 		testcase.Run(ag, t, ag.handleGetAuthKeyIDs)
+	}
+}
+
+func TestHandleMultiSigning(t *testing.T) {
+	const (
+		primarySigner   = "remote-settings"
+		secondarySigner = "normandy"
+		primaryOnlyUser = "kintodev"
+		input           = "autograph key agility test payload"
+		contentType     = "application/json"
+	)
+
+	cases := []struct {
+		name                 string
+		user                 string
+		eligibleSigner       string
+		probability          int
+		secondary            string
+		wantAttempt          bool
+		expectedMessage      string
+		expectedMultiSigning string
+	}{
+		{
+			name:                 "disabled key agility",
+			user:                 "alice",
+			eligibleSigner:       primarySigner,
+			probability:          -1,
+			expectedMessage:      "signing request succeeded",
+			expectedMultiSigning: "\"multi_signing\":false",
+		},
+		{
+			name:                 "primary signer not eligible for key agility",
+			user:                 "alice",
+			eligibleSigner:       secondarySigner,
+			probability:          0,
+			expectedMessage:      "signing request succeeded",
+			expectedMultiSigning: "\"multi_signing\":false",
+		},
+		{
+			name:                 "secondary signer succeeds",
+			user:                 "alice",
+			eligibleSigner:       ("other-signer," + primarySigner),
+			probability:          0,
+			secondary:            secondarySigner,
+			expectedMessage:      "signing request succeeded",
+			expectedMultiSigning: "\"multi_signing\":true",
+		},
+		{
+			name:                 "secondary signer unset",
+			user:                 "alice",
+			eligibleSigner:       primarySigner,
+			probability:          0,
+			expectedMessage:      "no signer ID set in environment variable SECONDARY_SIGNER_ID",
+			expectedMultiSigning: "\"multi_signing\":true",
+		},
+		{
+			name:                 "secondary signer unauthorized",
+			user:                 primaryOnlyUser,
+			eligibleSigner:       primarySigner,
+			probability:          0,
+			secondary:            secondarySigner,
+			expectedMessage:      ("error getting signer for user " + primaryOnlyUser),
+			expectedMultiSigning: "\"multi_signing\":true",
+		},
+		{
+			name:                 "secondary signer cannot sign data",
+			user:                 "alice",
+			eligibleSigner:       primarySigner,
+			probability:          0,
+			secondary:            "apk_cert_with_ecdsa_sha256",
+			expectedMessage:      "does not implement data signing",
+			expectedMultiSigning: "\"multi_signing\":true",
+		},
+		{
+			name:                 "secondary signer logs error",
+			user:                 "alice",
+			eligibleSigner:       primarySigner,
+			probability:          0,
+			secondary:            "webextensions-rsa",
+			expectedMessage:      "failed with error",
+			expectedMultiSigning: "\"multi_signing\":true",
+		},
+	}
+
+	ag, _, _ := newTestAutographer(t)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			oldOut := log.StandardLogger().Out // Save current log target
+			buf := bytes.Buffer{}
+			log.SetOutput(&buf)
+			log.Error(true)
+
+			ag.keyAgilitySignerIds = tc.eligibleSigner
+			ag.testKeyAgility = tc.probability
+			ag.secondarySignerId = tc.secondary
+
+			// The XPI signer in the final case requires an add-on ID in Options.
+			body, err := json.Marshal([]formats.SignatureRequest{{
+				Input: base64.StdEncoding.EncodeToString([]byte(input)),
+				KeyID: primarySigner,
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			auth, err := ag.getAuthByID(tc.user)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			req := httptest.NewRequest(http.MethodPost, "http://foo.bar/sign/data", bytes.NewReader(body))
+			req.Header.Set("Content-Type", contentType)
+			req.Header.Set("Authorization", getAuthHeader(req, auth.ID, auth.Key, sha256.New, id(), contentType, body))
+
+			w := httptest.NewRecorder()
+			ag.handleSignature(w, req)
+
+			// t.Logf("%T, %s", buf.String(), buf.String())
+			if !strings.Contains(buf.String(), tc.expectedMessage) {
+				t.Fatalf("test case %s: got body %q expected %q", tc.name, buf.String(), tc.expectedMessage)
+			}
+			if !strings.Contains(buf.String(), tc.expectedMultiSigning) {
+				t.Fatalf("test case %s: got body %q expected %q", tc.name, buf.String(), tc.expectedMultiSigning)
+			}
+			log.SetOutput(oldOut)
+		})
 	}
 }
 
