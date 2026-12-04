@@ -32,6 +32,9 @@ heartbeat:
     hsmchecktimeout: 100ms
     dbchecktimeout: 150ms
 
+# optional, where to find the rcodesign sidecar for MacOS signing
+rcodesign: http://autograph-rcodesign:8000/
+
 # allow hawk authorization headers to be valid for up to 10 minutes
 # to account for diverging clocks between client and server
 hawktimestampvalidity: 10m

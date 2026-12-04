@@ -170,6 +170,9 @@ type Configuration struct {
 	// SignerOpts contains options for signing with a Signer
 	SignerOpts crypto.SignerOpts `json:"signeropts,omitempty" yaml:"signeropts,omitempty"`
 
+	// SigFlag may be used for addtional optional signing arguments
+	SigFlag string `json:"sigflag,omitempty" yaml:"sigflag,omitempty"`
+
 	isHsmAvailable bool
 	Hsm            HSM
 }

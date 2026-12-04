@@ -38,6 +38,7 @@ import (
 	"github.com/mozilla-services/autograph/signer/contentsignaturepki"
 	"github.com/mozilla-services/autograph/signer/genericrsa"
 	"github.com/mozilla-services/autograph/signer/gpg2"
+	"github.com/mozilla-services/autograph/signer/macos"
 	"github.com/mozilla-services/autograph/signer/mar"
 	"github.com/mozilla-services/autograph/signer/xpi"
 
@@ -65,6 +66,7 @@ type serviceConfig struct {
 	Heartbeat             heartbeatConfig
 	HawkTimestampValidity string
 	MonitorInterval       time.Duration
+	RCodeSign             string
 	TmpCleanInterval      time.Duration
 
 	GCP struct {
@@ -92,6 +94,7 @@ type autographer struct {
 	heartbeatConf        *heartbeatConfig
 	authBackend          authBackend
 	hawkMaxTimestampSkew time.Duration
+	rCodeSign            *url.URL
 
 	signersLoaded bool
 	authsLoaded   bool
@@ -243,6 +246,14 @@ func run(serviceConf serviceConfig, listen string) {
 	signerConf, err := loadSignerConfig(ag.db)
 	if err != nil {
 		log.Fatalf("main/run: Failed to load signer config! %s", err)
+	}
+
+	// load and parse rcodesign url for macos signers
+	if serviceConf.RCodeSign != "" {
+		ag.rCodeSign, err = url.Parse(serviceConf.RCodeSign)
+		if err != nil {
+			log.Errorf("main/run: Failed to parse RCodeSign URL, MacOS signers will fail to load. Provided URL: %s  Err: %s", serviceConf.RCodeSign, err)
+		}
 	}
 
 	// retrieve secrets for signer config as needed
@@ -577,6 +588,11 @@ func (a *autographer) addSigners(signerConfs []signer.Configuration) error {
 			}
 		case genericrsa.Type:
 			s, err = genericrsa.New(signerConf)
+			if err != nil {
+				log.Errorf("autographer/addSigners: failed to add signer %q: %s", signerConf.ID, err)
+			}
+		case macos.Type:
+			s, err = macos.New(signerConf, a.rCodeSign)
 			if err != nil {
 				log.Errorf("autographer/addSigners: failed to add signer %q: %s", signerConf.ID, err)
 			}
