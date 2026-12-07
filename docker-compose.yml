@@ -1,6 +1,14 @@
 volumes:
   apptmpdir:
   hsmtmpdir:
+
+networks:
+  internal:
+    driver: bridge
+    internal: true
+  external:
+    driver: bridge
+
 services:
   db:
     container_name: autograph-db
@@ -21,6 +29,16 @@ services:
       timeout: 3s
       retries: 5
       start_period: 5s
+    networks:
+      - external
+
+  rcodesign:
+    container_name: autograph-rcodesign
+    image: autograph-rcodesign
+    build:
+      context: tools/rcodesign/
+    networks:
+      - internal
 
   app:
     container_name: autograph-app
@@ -29,9 +47,12 @@ services:
       context: .
     links:
       - db
+      - rcodesign
     depends_on:
       db:
         condition: service_healthy
+      rcodesign:
+        condition: service_started
     ports:
       - "8000:8000"
       - "2112:2112"
@@ -42,6 +63,9 @@ services:
       interval: 60s
       timeout: 10s
       retries: 3
+    networks:
+      - external
+      - internal
 
   app-hsm:
     container_name: autograph-app-hsm
@@ -50,6 +74,7 @@ services:
       context: tools/softhsm/
     links:
       - db
+      - rcodesign
     ports:
       - "8001:8001"
     volumes:
@@ -62,6 +87,9 @@ services:
       interval: 60s
       timeout: 10s
       retries: 3
+    networks:
+      - external
+      - internal
 
   monitor:
     container_name: autograph-monitor
@@ -76,6 +104,8 @@ services:
       - app
     depends_on:
       - app
+    networks:
+      - external
 
   monitor-hsm:
     container_name: autograph-monitor-hsm
@@ -92,6 +122,8 @@ services:
       - app-hsm
     depends_on:
       - app-hsm
+    networks:
+      - external
 
   unit-test:
     container_name: autograph-unit-test
@@ -118,3 +150,5 @@ services:
     user: "0"
     working_dir: "/app/src/autograph/"
     command: ["./bin/run_unit_tests.sh"]
+    networks:
+      - internal
