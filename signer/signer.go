@@ -173,6 +173,9 @@ type Configuration struct {
 	// MinSdkVersion is currently used by APK signers to allow them to override the default value
 	MinSdkVersion string `json:"minsdkversion,omitempty" yaml:"minsdkversion,omitempty"`
 
+	// SigFlag may be used for addtional optional signing arguments
+	SigFlag string `json:"sigflag,omitempty" yaml:"sigflag,omitempty"`
+
 	isHsmAvailable bool
 	Hsm            HSM
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/mozilla-services/autograph/signer/contentsignaturepki"
 	"github.com/mozilla-services/autograph/signer/genericrsa"
 	"github.com/mozilla-services/autograph/signer/gpg2"
+	"github.com/mozilla-services/autograph/signer/macos"
 	"github.com/mozilla-services/autograph/signer/mar"
 	"github.com/mozilla-services/autograph/signer/xpi"
 	"go.mozilla.org/hawk"
@@ -241,6 +242,10 @@ func monitor(conf *configuration, client *http.Client) error {
 			// we don't verify pgp signatures because that requires building a keyring
 			// using the public key which is hard to do using the current openpgp package
 			log.Printf("Skipping verification of PGP signature from signer %q (we can't verify those)", response.SignerID)
+			continue
+		case macos.Type:
+			// we don't verify macos signatures within monitor
+			log.Printf("Skipping verification of MacOS signature from signer %q (we can't verify those)", response.SignerID)
 			continue
 		default:
 			err = fmt.Errorf("unknown signature type %q", response.Type)
