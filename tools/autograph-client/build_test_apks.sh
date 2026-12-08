@@ -16,9 +16,10 @@ curl --retry 5 $FOCUS_LATEST_URL -o focus-latest.apk
 HAWK_USER=${HAWK_USER:-alice}
 HAWK_SECRET=${HAWK_SECRET:-fs5wgcer9qj819kfptdlp8gm227ewxnzvsuj9ztycsx08hfhzu}
 TARGET=${TARGET:-'http://127.0.0.1:8000'}
+MIN_ANDROID_SDK_VERSION=${MIN_ANDROID_SDK_VERSION:-'21'}
 
 # Sign Fennec Beta
-go run client.go -t $TARGET -u $HAWK_USER -p $HAWK_SECRET -f fennec-beta.apk -o fennec-legacy-sha1.resigned.apk -k legacy_apk_with_rsa -pk7digest sha1
+# go run client.go -t $TARGET -u $HAWK_USER -p $HAWK_SECRET -f fennec-beta.apk -o fennec-legacy-sha1.resigned.apk -k legacy_apk_with_rsa -pk7digest sha1
 
 # Sign with ECDSA
 go run client.go -t $TARGET -u $HAWK_USER -p $HAWK_SECRET -f focus-latest.apk -o focus-ecdsa.v2.resigned.apk -k apk_cert_with_ecdsa_sha256
@@ -44,19 +45,19 @@ VERIFY=${VERIFY:-"0"}
 if [ "$VERIFY" = "1" ]; then
     for apk in $(ls *.resigned.apk *.signed.apk); do
         echo "verifying ${apk}"
-        java -jar /usr/share/java/apksigner.jar verify --verbose "$apk" | grep -v WARNING
+        java -jar /usr/share/java/apksigner.jar verify --verbose --min-sdk-version $MIN_ANDROID_SDK_VERSION "$apk" | grep -v WARNING
     done
 
     for apk in $(ls *.v2*.resigned.apk *.v2*.signed.apk); do
         echo "verifying v2 signature for ${apk}"
-        java -jar /usr/share/java/apksigner.jar verify --verbose "$apk" | grep -v WARNING | grep 'Verified using v2 scheme (APK Signature Scheme v2): true'
+        java -jar /usr/share/java/apksigner.jar verify --verbose --min-sdk-version $MIN_ANDROID_SDK_VERSION "$apk" | grep -v WARNING | grep 'Verified using v2 scheme (APK Signature Scheme v2): true'
 
-	# if only v2 verify it doesn't have a v3 signature too
-	echo "$apk" | grep -v ".v3" && echo "verifying ${apk} does not have a v3 signature" && java -jar /usr/share/java/apksigner.jar verify --verbose "$apk" | grep -v WARNING | grep 'Verified using v3 scheme (APK Signature Scheme v3): false'
+       	# if only v2 verify it doesn't have a v3 signature too
+       	echo "$apk" | grep -v ".v3" && echo "verifying ${apk} does not have a v3 signature" && java -jar /usr/share/java/apksigner.jar verify --verbose --min-sdk-version $MIN_ANDROID_SDK_VERSION "$apk" | grep -v WARNING | grep 'Verified using v3 scheme (APK Signature Scheme v3): false'
     done
 
     for apk in $(ls *.v3*.resigned.apk *.v3*.signed.apk); do
         echo "verifying v3 signature for ${apk}"
-	java -jar /usr/share/java/apksigner.jar verify --verbose "$apk" | grep -v WARNING | grep 'Verified using v3 scheme (APK Signature Scheme v3): true'
+        java -jar /usr/share/java/apksigner.jar verify --verbose --min-sdk-version $MIN_ANDROID_SDK_VERSION "$apk" | grep -v WARNING | grep 'Verified using v3 scheme (APK Signature Scheme v3): true'
     done
 fi
