@@ -3,6 +3,7 @@ pub mod errors;
 use crate::errors::SignError;
 use actix_multipart::form::{MultipartForm, tempfile::TempFile, text::Text};
 use actix_web::{App, HttpResponse, HttpServer, Responder, get, post};
+use chrono::Utc;
 use std::io::Write;
 use std::process::Command;
 use tempfile::NamedTempFile;
@@ -43,6 +44,11 @@ async fn sign(MultipartForm(form): MultipartForm<Payload>) -> Result<HttpRespons
 
   // adding pem encoded key and cert file
   cmd.arg("--pem-file").arg(form.pem.file.path());
+
+  // set the signing time flag so we don't need to make a network call
+  cmd.arg("--signing-time").arg(Utc::now().to_rfc3339())
+    .arg("--timestamp-url").arg("none");
+
 
   // if a signature flag is provided, add it
   if let Some(sig_flag) = form.sig_flag {
