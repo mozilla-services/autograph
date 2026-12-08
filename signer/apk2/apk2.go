@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 
-	"crypto/ecdsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -75,15 +74,7 @@ func New(conf signer.Configuration) (s *APK2Signer, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("signer/apk2: failed to get private key from configuration: %w", err)
 	}
-	switch priv.(type) {
-	case *ecdsa.PrivateKey:
-		// ecdsa is only supported in sdk 18 and higher
-		s.minSdkVersion = "18"
-		log.Debugf("signer/apk2: setting min android sdk version to 18 as required to sign with ecdsa")
-	default:
-		log.Debugf("signer/apk2: setting min android sdk version to 9")
-		s.minSdkVersion = "9"
-	}
+	s.minSdkVersion = "21"
 	//apksigner wants a pkcs8 encoded privkey
 	s.pkcs8Key, err = x509.MarshalPKCS8PrivateKey(priv)
 	if err != nil {
