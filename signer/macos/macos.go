@@ -111,7 +111,6 @@ func (s *MacOsSigner) SignFile(file []byte, options interface{}) (signer.SignedF
 	// forward the signed file to rcodesign sandbox container
 	client := &http.Client{}
 	req, err := http.NewRequest("POST", s.rCodeSign.String(), buff)
-	log.Warnf("###### ALEX FOO 1 ###### - %s", s.rCodeSign.String())
 	if err != nil {
 		return nil, fmt.Errorf("signer/macos: failed to create http request: %w", err)
 	}
