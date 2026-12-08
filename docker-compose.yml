@@ -1,6 +1,7 @@
 volumes:
   apptmpdir:
   hsmtmpdir:
+
 services:
   db:
     container_name: autograph-db
@@ -22,6 +23,12 @@ services:
       retries: 5
       start_period: 5s
 
+  rcodesign:
+    container_name: autograph-rcodesign
+    image: autograph-rcodesign
+    build:
+      context: tools/rcodesign/
+
   app:
     container_name: autograph-app
     image: autograph-app
@@ -29,9 +36,12 @@ services:
       context: .
     links:
       - db
+      - rcodesign
     depends_on:
       db:
         condition: service_healthy
+      rcodesign:
+        condition: service_started
     ports:
       - "8000:8000"
       - "2112:2112"
@@ -50,6 +60,7 @@ services:
       context: tools/softhsm/
     links:
       - db
+      - rcodesign
     ports:
       - "8001:8001"
     volumes:

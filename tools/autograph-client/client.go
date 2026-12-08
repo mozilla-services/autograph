@@ -23,6 +23,7 @@ import (
 	"github.com/mozilla-services/autograph/signer/contentsignature"
 	"github.com/mozilla-services/autograph/signer/genericrsa"
 	"github.com/mozilla-services/autograph/signer/gpg2"
+	"github.com/mozilla-services/autograph/signer/macos"
 	"github.com/mozilla-services/autograph/signer/mar"
 	"github.com/mozilla-services/autograph/signer/xpi"
 	csigverifier "github.com/mozilla-services/autograph/verifier/contentsignature"
@@ -396,6 +397,14 @@ examples:
 						}
 						sigData = []byte(response.Signature)
 					}
+				case macos.Type:
+					sigData, err = base64.StdEncoding.DecodeString(response.SignedFile)
+					if err != nil {
+						log.Fatal(err)
+					}
+					if !noVerify {
+						sigStatus = verifyMacOs(sigData)
+					}
 				default:
 					log.Fatalf("unsupported signature type: %s", response.Type)
 				}
@@ -581,5 +590,10 @@ func verifyPGP(input []byte, signature string, pubkey string) bool {
 
 func verifyAPK2(input []byte) bool {
 	log.Println("apk2 verification is not implemented, skipping")
+	return true
+}
+
+func verifyMacOs(input []byte) bool {
+	log.Println("macos verification is not implemented, skipping")
 	return true
 }

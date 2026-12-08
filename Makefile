@@ -76,7 +76,7 @@ gpg-test-clean:
 # app-hsm -> monitor-hsm(app-hsm writes chains and updated config to shared /tmp volume)
 #
 build: generate
-	COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --parallel app db
+	COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --parallel app db rcodesign
 	COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --parallel app-hsm monitor
 	COMPOSE_DOCKER_CLI_BUILD=0 docker compose build --parallel monitor-hsm
 
