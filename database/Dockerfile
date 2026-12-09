@@ -1,4 +1,4 @@
-FROM postgres:18
+FROM postgres:19
 
 # CircleCI does not support mounting folders, so add files directly
 # https://circleci.com/docs/2.0/building-docker-images/#mounting-folders
