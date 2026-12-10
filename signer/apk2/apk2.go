@@ -75,11 +75,10 @@ func New(conf signer.Configuration) (s *APK2Signer, err error) {
 		return nil, fmt.Errorf("signer/apk2: failed to get private key from configuration: %w", err)
 	}
 
+	s.minSdkVersion = "26"
 	if conf.MinSdkVersion != "" {
 		// allow a specific signer config to override
 		s.minSdkVersion = conf.MinSdkVersion
-	} else {
-		s.minSdkVersion = "26"
 	}
 
 	//apksigner wants a pkcs8 encoded privkey
