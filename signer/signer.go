@@ -170,6 +170,9 @@ type Configuration struct {
 	// SignerOpts contains options for signing with a Signer
 	SignerOpts crypto.SignerOpts `json:"signeropts,omitempty" yaml:"signeropts,omitempty"`
 
+	// MinSdkVersion is currently used by APK signers to allow them to override the default value
+	MinSdkVersion string `json:"minsdkversion,omitempty" yaml:"minsdkversion,omitempty"`
+
 	isHsmAvailable bool
 	Hsm            HSM
 }
