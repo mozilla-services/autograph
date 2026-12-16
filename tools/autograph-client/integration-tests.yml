@@ -66,5 +66,14 @@ services:
       file: ../../docker-compose.yml
       service: monitor
 
+  test-macos-signing:
+    container_name: test-macos-signing
+    extends:
+      service: test-api-app
+    environment:
+      - TARGET=http://app:8000
+      - VERIFY=1
+    command: [ "./integration_test_macos.sh" ]
+
   # TODO: Add a monitor test for the HSM container - tricky because we need
   # a way to dynamically grab the root hash from the HSM.

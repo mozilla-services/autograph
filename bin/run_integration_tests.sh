@@ -27,9 +27,6 @@ while test "true" != "$(docker inspect -f {{.State.Running}} autograph-app-hsm)"
   sleep 1 # wait before checking again
 done
 
-# fetch the updated root hash from the app-hsm service
-APP_HSM_NORMANDY_ROOT_HASH=$(docker compose exec app-hsm yq -r '.signers[] | select(.id == "normandy").cacert' /app/autograph.softhsm-signer.yaml | \
-                             openssl x509 -outform DER | sha256sum | awk '{print $1}')
 
 # start the monitor containers
 echo "checking autograph monitors"
@@ -41,7 +38,6 @@ docker compose run \
 docker compose run \
 	       --rm \
 	       -e AUTOGRAPH_URL=http://autograph-app-hsm:8001/ \
-	       -e AUTOGRAPH_ROOT_HASH=$APP_HSM_NORMANDY_ROOT_HASH \
 	       monitor-hsm /go/bin/autograph-monitor
 
 echo "checking read-only API"
@@ -99,3 +95,13 @@ docker compose run \
 	       --entrypoint ./build_test_apks.sh \
 	       app
 # TODO(GH-381): add HSM support for APK signing keys and test here
+
+echo "checking MacOS signing"
+docker compose run \
+	       --rm \
+	       --user 0 \
+	       -e TARGET=http://app:8000 \
+	       -e VERIFY=1 \
+	       --workdir /app/src/autograph/tools/autograph-client \
+	       --entrypoint ./integration_test_macos.sh \
+	       app
